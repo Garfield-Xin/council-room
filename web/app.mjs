@@ -1,4 +1,5 @@
 import * as C from './sources.mjs'
+import * as P from './phone.mjs'
 import {AudioPanel} from './audio-ui.mjs'
 import * as V from './view.mjs'
 import * as E from './entry.mjs'
@@ -12,7 +13,115 @@ const reentry='room.handoff'
 let tab='',epoch=0,step='opening',pendingURL='',pendingId='',account=null,models=[]
 let external=[],picked='',memberDraft=null,media=null,approval=''
 let s=null,drafts=new Map(),old=[],more=false,focus=false,busy=false,submit,locked=false
-let notice,heartbeat,lastTouch=0,lastIdlePrompt=0,lastRealInput=Date.now(),ticketId=0,composing=false,started=Date.now()
+let notice,heartbeat,lastTouch=0,lastIdlePrompt=0,lastRealInput=Date.now(),ticketId=0,composing=false
+const companion=P.companion
+let lost=false,phoneUntil=0,phoneTimer,checkingPhone=false,retryIn=500,pendingSend=null
+function maskPhone(){
+  if(!companion||!tab||step==='closed'||lost)return
+  lost=true
+  ticketId++
+  approval=''
+  media?.stop()
+  clearDialog()
+  $('lost').hidden=false
+  shell.inert=true
+  gate.inert=true
+  $('toast').classList.remove('show')
+  document.body.classList.add('offline')
+  schedule()
+}
+function unmask(){
+  lost=false
+  retryIn=500
+  $('lost').hidden=true
+  shell.inert=false
+  gate.inert=false
+  document.body.classList.remove('offline')
+}
+function disconnect(){
+  P.saveResume()
+  clearTimeout(phoneTimer)
+  unmask()
+  end('手机连接已结束','如需继续，请在电脑上重新开启手机接续。')
+}
+async function connectPhone(action,body){
+  const generation=epoch
+  let res
+  try{res=await request(action,body,'',{signal:AbortSignal.timeout(11000)})}
+  catch{throw issue('没有连上电脑。请检查两端的 Tailscale 后重试。')}
+  if(generation!==epoch)throw ignore
+  if(res.status===401||res.status===410||res.status===403){
+    disconnect()
+    return
+  }
+  const info=await res.json()
+  if(generation!==epoch)throw ignore
+  if(!res.ok||!info.tab||!info.resume)throw issue(info.error||'连接失败，请确认两端的 Tailscale 都在线。')
+  tab=info.tab
+  phoneUntil=Date.now()+info.remaining
+  phoneTimer=setTimeout(disconnect,info.remaining)
+  const kept=P.saveResume(info.resume)
+  gate.replaceChildren()
+  step='ready'
+  await refresh()
+  if(!kept)toast('浏览器禁止保存重连凭证。请保持手机页面开启。')
+}
+async function openPhone(){
+  step='pair'
+  loginScreen(P.join())
+  const resume=P.takeResume()
+  if(!resume)return
+  try{await connectPhone('resume',{resume})}
+  catch(e){
+    if(e!==ignore)showError(issue('暂时无法重新连接，请确认网络后刷新页面。'))
+  }
+}
+function displayPair(info){
+  if(!info.enabled){
+    clearDialog()
+    return toast('手机接续已关闭。')
+  }
+  dialog(info.paired?'手机接续':'扫码接着聊',P.current(info))
+  sheet.dataset.carry=info.paired?'paired':'pair'
+  if(!info.paired)P.draw(info.origin)
+}
+async function preparePhone(){
+  const info=await api('handoff-info')
+  if(info.enabled)return displayPair(info)
+  const current=context()
+  dialog('手机接续',P.introduction(s.room),'开启本场接续',async()=>{
+    const result=await api('handoff-start',{...current,confirmed:true})
+    await refresh(undefined,true)
+    displayPair(result)
+  })
+}
+async function reconnect(){
+  if(checkingPhone||!lost||!tab||busy)return
+  if(Date.now()>=phoneUntil)return disconnect()
+  checkingPhone=true
+  try{
+    const {lastSent}=await api('resync')
+    await refresh(undefined,true)
+    if(!tab||step==='closed')return
+    let info='已同步最新记录，没有自动重发。'
+    if(pendingSend){
+      const {receipt,p,o}=pendingSend
+      if(lastSent===receipt){
+        clearSent(p,o)
+        resizeDraft()
+        info='电脑已收到刚才的发言，没有重复发送。'
+      }else info=p.voice?'电脑未确认收到这条语音。请先核对记录。':'电脑未确认收到，已保留草稿。请先核对记录。'
+      pendingSend=null
+    }
+    unmask()
+    toast(info)
+  }catch{retryIn=Math.min(12000,retryIn*2)}
+  finally{checkingPhone=false;schedule()}
+}
+if(companion){
+  window.addEventListener('offline',maskPhone)
+  window.addEventListener('online',()=>{retryIn=500;reconnect()})
+}
 const draft=()=>{
   const id=s.room.id
   if(!drafts.has(id))drafts.set(id,V.assigned())
@@ -20,7 +129,7 @@ const draft=()=>{
 }
 const context=()=>({id:s.room.id,revision:s.room.revision})
 const ignore=Symbol('cancelled')
-const remember=location.hash.startsWith('#open=')?new URLSearchParams(location.hash.slice(1)).get('open'):''
+const remember=!companion&&location.hash.startsWith('#open=')?new URLSearchParams(location.hash.slice(1)).get('open'):''
 history.replaceState(null,'','/')
 document.documentElement.dataset.theme=matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'
 function toast(message){
@@ -52,21 +161,31 @@ async function api(action,data={}){
   if(!key||step==='closed')throw ignore
   let res
   try{
-    res=await request(action,data,key,{signal:AbortSignal.timeout(action==='enter'||action==='logout'||action==='shutdown'?60000:27000)})
+    res=await request(action,data,key,{signal:AbortSignal.timeout(companion?(action==='voice-preview'?26000:8500):action==='enter'||action==='logout'||action==='shutdown'?60000:27000)})
     if(version!==epoch||key!==tab)throw ignore
   }catch(e){
     if(e===ignore||version!==epoch)throw ignore
+    if(companion){maskPhone();throw ignore}
     if(['ping','status','logout','shutdown','enter'].includes(action)){
       end('连接已结束','请从电脑重新打开议事厅。',!!account||!!s)
       throw ignore
     }
     throw e
   }
+  if(companion&&[401,403,410].includes(res.status)){
+    disconnect()
+    throw ignore
+  }
+  if(companion&&res.status>=500){maskPhone();throw ignore}
   if(res.status===401||res.status===410){
     end('这次会话已结束','请从电脑重新打开议事厅。',true)
     throw ignore
   }
-  const dataOut=await res.json()
+  let dataOut
+  try{dataOut=await res.json()}catch(e){
+    if(companion){maskPhone();throw ignore}
+    throw e
+  }
   if(version!==epoch||key!==tab)throw ignore
   if(!res.ok)throw Object.assign(issue(dataOut.error||'请稍后再试。'),{code:dataOut.code,status:res.status})
   return dataOut
@@ -78,6 +197,7 @@ function clearDialog(){
   if(sheet.open)sheet.close()
   sheet.replaceChildren()
   delete sheet.dataset.member
+  delete sheet.dataset.carry
   submit=null
   locked=false
 }
@@ -93,6 +213,7 @@ function forget(){
   external=[]
   picked=''
   memberDraft=null
+  pendingSend=null
   pendingURL=pendingId=''
   models=[]
   old=[]
@@ -119,16 +240,17 @@ function keyValue(){
   const bytes=crypto.getRandomValues(new Uint8Array(32))
   return btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
 }
-// Only the single-use, 15-second local handoff can enter sessionStorage.
-// OAuth credentials, drafts and local archive passwords never go there.
+// Local refresh and private phone reload use separate single-use grants.
+// Never put an OAuth token, API key, draft or archive password in storage.
 window.addEventListener('pagehide',()=>{
-  if(tab&&step!=='closed'){
+  if(tab&&!companion&&step!=='closed'){
     try{
       const key=keyValue()
       sessionStorage.setItem(reentry,key)
       request('park',{key},tab,{keepalive:true}).catch(()=>{})
     }catch{request('shutdown',{},tab,{keepalive:true}).catch(()=>{})}
   }
+  clearTimeout(phoneTimer)
   tab=''
   step='closed'
   forget()
@@ -157,6 +279,7 @@ async function claim(){
 function dialog(title,content,label='',onSubmit=null,{required=false,danger=false}={}){
   if(sheet.open)sheet.close()
   delete sheet.dataset.member
+  delete sheet.dataset.carry
   submit=onSubmit
   locked=required
   sheet.innerHTML=`<form id="sheet-form" autocomplete="off">
@@ -188,7 +311,7 @@ async function guard(fn){
     await fn()
   }catch(e){
     showError(e)
-    if(s&&e!==ignore)await refresh(undefined,true).catch(()=>{})
+    if(s&&!lost&&e!==ignore)await refresh(undefined,true).catch(()=>{})
   }finally{
     if(b)b.disabled=false
     busy=false
@@ -308,9 +431,9 @@ function paint(live=false,prepend=false){
   gate.hidden=true
   gate.replaceChildren()
   shell.hidden=false
-  shell.classList.toggle('focus',focus)
-  $('rail').innerHTML=V.rail(s)
-  $('dock').innerHTML=V.dock(s)
+  shell.classList.toggle('focus',focus||companion)
+  $('rail').innerHTML=companion?'':V.rail(s)
+  $('dock').innerHTML=companion?'':V.dock(s)
   const kept=displayRoom(work,V.roomView(s,draft(),{more,focus}),s.room.id,same)
   resizeDraft()
   const next=work.querySelector('.feed')
@@ -335,6 +458,8 @@ async function refresh(id,live=false){
   more=current.messages.length>=100&&(more||!old.length)
   s=current
   paint(live)
+  if(!companion&&sheet.open&&sheet.dataset.carry&&(!s.handoff?.enabled||sheet.dataset.carry==='pair'&&s.handoff.paired))
+    displayPair(s.handoff)
 }
 async function older(){
   const rows=await api('older',{id:s.room.id,before:s.messages[0].id})
@@ -463,13 +588,19 @@ function share(m){
       compose()
     })
 }
-async function deliver(p,o){
-  await api('send',{ticket:p.ticket,confirmed:p.confirm})
-  approval=''
+function clearSent(p,o){
   if(!p.voice&&o.text.trim()===p.question){
     Object.assign(o,{text:'',quote:null,excerpt:false})
     if($('draft'))$('draft').value=''
   }
+}
+async function deliver(p,o){
+  const receipt=companion?keyValue():undefined
+  if(companion)pendingSend={receipt,p,o}
+  try{await api('send',{ticket:p.ticket,confirmed:p.confirm,receipt})}
+  finally{if(!lost)pendingSend=null}
+  approval=''
+  clearSent(p,o)
   clearDialog()
   await refresh(undefined,true)
   const feed=work.querySelector('.feed')
@@ -533,6 +664,8 @@ function addressBook(){
   })
 }
 async function act(act,id){
+  if(act==='forget-phone')return disconnect()
+  if(lost)return
   if(act==='theme'){
     document.documentElement.dataset.theme=E.themeIcon()==='Moon'?'dark':'light'
     for(const b of document.querySelectorAll('[data-act="theme"].icon')){
@@ -582,6 +715,18 @@ async function act(act,id){
   })
   const message=()=>s.messages.find(m=>m.id===id)
   switch(act){
+    case 'handoff':return preparePhone()
+    case 'handoff-stop':
+      await api('handoff-stop')
+      clearDialog()
+      await refresh(undefined,true)
+      toast('手机入口已关闭。')
+      return
+    case 'copy-address':await navigator.clipboard.writeText($('phone-url').textContent);return toast('已复制地址，请勿转发。')
+    case 'detach':return dialog('断开手机？',V.note('电脑会继续开会。本页的草稿会清空。'),'断开',async()=>{
+      await api('detach')
+      disconnect()
+    })
     case 'topics':return dialog('议题',V.topicList(s))
     case 'members':return dialog('私聊',V.directory(s,false))
     case 'projects':return dialog('项目',V.directory(s,true))
@@ -636,12 +781,18 @@ document.addEventListener('click',e=>{
   if(a){e.preventDefault();work.focus();return}
   const b=e.target.closest('button[data-act]')
   if(!b||b.disabled||sheet.open&&!sheet.contains(b))return
+  if(lost&&b.dataset.act==='reconnect'){reconnect();return}
   e.preventDefault()
   guard(()=>act(b.dataset.act,b.dataset.id||''))
 })
 document.addEventListener('submit',e=>{
   e.preventDefault()
   const form=e.target,values=new FormData(form)
+  if(companion&&form.id==='phone-form'){
+    const code=String(values.get('code')||'')
+    form.reset()
+    return guard(()=>connectPhone('pair',{code}))
+  }
   if(form.id==='enter-form')guard(()=>enter(values))
   if(form.id==='sheet-form'&&submit)guard(()=>submit(values))
 })
@@ -678,7 +829,7 @@ document.addEventListener('keydown',e=>{
   if(!work.querySelector('[data-act="send"]').disabled)guard(()=>send())
 })
 for(const type of ['pointerdown','keydown','input','wheel'])document.addEventListener(type,e=>{
-  if(!e.isTrusted||!tab||step==='closed')return
+  if(!e.isTrusted||!tab||lost||step==='closed'||companion)return
   lastRealInput=Date.now()
   if(lastRealInput-lastTouch<30000||busy||step==='leaving')return
   lastTouch=lastRealInput
@@ -687,23 +838,24 @@ for(const type of ['pointerdown','keydown','input','wheel'])document.addEventLis
 function schedule(){
   clearTimeout(heartbeat)
   if(!tab||step==='closed'||step==='leaving')return
-  heartbeat=setTimeout(tick,step==='waiting'?650:s?.active.length?600:3900)
+  heartbeat=setTimeout(tick,lost?retryIn:step==='waiting'?650:s?.active.length?600:s?.handoff?.enabled||companion?1600:3900)
 }
 async function tick(){
   clearTimeout(heartbeat)
   if(busy||!tab||step==='closed'||step==='leaving')return schedule()
+  if(lost)return reconnect()
   if(step==='waiting'||step==='opening')return guard(status)
   try{
-    const version=(await api('ping')).version
+    const {version,remaining,maximum}=await api('ping')
     if(!tab||busy||step==='closed')return
     if(s&&version!==s.version)await refresh(undefined,true)
     if(s){
-      const now=Date.now(),left=Math.min(lastRealInput+14.5*60000,started+120*60000)-now
+      const now=Date.now(),left=remaining??(lastRealInput+15*60000-now)
       if(left<95000&&now-lastIdlePrompt>150000){
         lastIdlePrompt=now
-        toast(now-started>118*60000?'即将满两小时。请导出需保留的讨论。':'长时间未操作，即将退出。点击页面可继续。')
+        toast(companion?'连接即将到期，请回到电脑。':maximum<100000?'即将满两小时。请导出需保留的讨论。':'长时间未操作，即将退出。点击页面可继续。')
       }
-      if(now-started>120*60000||now-lastRealInput>15*60000)await api('ping')
+      if(left<=0)await api('ping')
     }
   }catch(e){showError(e)}
   finally{schedule()}
@@ -721,6 +873,7 @@ function keyboard(){
 window.visualViewport?.addEventListener('resize',keyboard)
 async function start(){
   try{
+    if(companion)return await guard(openPhone)
     await claim()
     await guard(status)
   }catch(e){

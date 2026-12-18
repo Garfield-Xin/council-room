@@ -29,14 +29,25 @@ code,pre{font: .92em/1.6 ui-monospace,monospace;overflow-wrap:anywhere;white-spa
 pre,aside{padding:14px 18px;background:var(--tint);border-radius:12px}
 footer{margin-top:32px;padding-top:20px;border-top:1px solid var(--line)}
 </style>
-<header><b>议事厅 · Council Room</b><span>社区预览版　0.2.0-beta.1</span></header>
+<header><b>议事厅 · Council Room</b><span>社区预览版　0.3.0-beta.1</span></header>
 <main>
 <h1>一次提问，多听几种看法。</h1>
 <p>先让几位 AI 各自想。意见不同时，让它们互相回应。你随时可以插话、叫停，最后把决定记下来。</p>
+<aside>想让自己的 AI 助手带你上手？把同目录的 <strong>发给 AI 助手.txt</strong> 拖给它。不能传文件时，复制里面的文字发送就好。</aside>
 <h2>打开议事厅</h2>
-<p>解压整个下载包。<strong>Mac</strong> 双击 Council Room.app，<strong>Windows</strong> 双击 Start Council Room.cmd，<strong>Linux</strong> 在解压目录运行 <code>./start.sh</code>。如果有终端窗口，请保持打开。</p>
+<p>如果拿到的是合包，先解压你电脑对应的 ZIP。Windows 选 <code>win-x64</code>，Apple 芯片 Mac 选 <code>darwin-arm64</code>，Intel Mac 选 <code>darwin-x64</code>，Linux 选 <code>linux-x64</code>。</p>
+<p>在解压后的文件夹里，<strong>Mac</strong> 双击 Council Room.app，<strong>Windows</strong> 双击 Start Council Room.cmd，<strong>Linux</strong> 在解压目录运行 <code>./start.sh</code>。如果有终端窗口，请保持打开。</p>
 <p>浏览器会自动打开。用自己的 ChatGPT 账号登录，或点「用其他服务开始」。只想临时聊聊，可以直接进入。想留记录，登录后勾选加密保存，记好口令。</p>
-<aside>只有你这台电脑能用这个入口。ChatGPT 发言使用你自己的方案用量或余额。选 API 时，请先核对服务商、模型和收费。</aside>
+<aside>每人用自己的电脑和账号。请勿分享电脑的启动链接。ChatGPT 发言使用你自己的方案用量或余额。选 API 时，请先核对服务商、模型和收费。</aside>
+<h2>出门，换手机接着聊</h2>
+<ol>
+<li>在电脑和手机上<a href="https://tailscale.com/download">安装 Tailscale</a>，用同一账号连接。首次使用，在 Tailscale 的 DNS 设置里开启 MagicDNS 和<a href="https://tailscale.com/docs/how-to/set-up-https-certificates"> HTTPS 证书</a>。设备域名会出现在公开证书日志里。</li>
+<li>电脑打开要接续的讨论，点手机图标或「账号与设置 → 手机接续」，确认开启。用手机相机扫码，在浏览器输入电脑上的 8 位配对码。</li>
+<li>看到同一场讨论就可以出门。手机可用移动网络，保持 Tailscale 在线。电脑要保持唤醒、联网，保留议事厅页面和启动窗口。</li>
+</ol>
+<p>配对码 5 分钟有效，只能用一次。手机可在这场讨论里发言、叫停、确认用量和记决定。首次配对起最多 2 小时，电脑可随时断开。<a href="https://github.com/Garfield-Xin/council-room/blob/v0.3.0-beta.1/docs/phone.md">接不上怎么办</a></p>
+<h2>委员会怎么开会</h2>
+<p>主持负责控场。策略、证据、预算、技术、体验和风险各看一面。只请相关的人就行。首轮独立回答，有分歧可互相回应一轮。独立复核另开私聊，意见直接给你。主持可以归纳，决定由你记。</p>
 <h2>把 AI 拉进来</h2>
 <ol>
 <li>在「私聊 → 连接服务」接好想用的服务。可以同时接几家。</li>
@@ -61,7 +72,7 @@ footer{margin-top:32px;padding-top:20px;border-top:1px solid var(--line)}
 <p><b>Antigravity SDK</b> 需要流式回复。在独立 Python 3.10+ 虚拟环境安装下列包。</p>
 <pre>python -m pip install --only-binary=:all: google-antigravity==0.1.24</pre>
 <p>在启动环境中设置 <code>ROOM_ANTIGRAVITY_ENABLED=1</code>，把 <code>ROOM_ANTIGRAVITY_VENV</code> 设为虚拟环境目录的绝对路径，再填 <code>ROOM_ANTIGRAVITY_MODEL</code> 和 <code>ROOM_ANTIGRAVITY_PORT</code>。</p>
-<p><b>DeepSeek Harness</b> 需要非流式回复。从同一版本源码<a href="https://github.com/Garfield-Xin/council-room/blob/v0.2.0-beta.1/adapters/README.md">准备内核</a>，设置 <code>ROOM_HARNESS_ENABLED=1</code>，在 <code>ROOM_HARNESS_ARCHIVE</code> 和 <code>ROOM_HARNESS_SHA256</code> 填内核绝对路径和摘要，再填 <code>ROOM_HARNESS_MODEL</code> 和 <code>ROOM_HARNESS_LOCAL_PORT</code>。</p>
+<p><b>DeepSeek Harness</b> 需要非流式回复。从同一版本源码<a href="https://github.com/Garfield-Xin/council-room/blob/v0.3.0-beta.1/adapters/README.md">准备内核</a>，设置 <code>ROOM_HARNESS_ENABLED=1</code>，在 <code>ROOM_HARNESS_ARCHIVE</code> 和 <code>ROOM_HARNESS_SHA256</code> 填内核绝对路径和摘要，再填 <code>ROOM_HARNESS_MODEL</code> 和 <code>ROOM_HARNESS_LOCAL_PORT</code>。</p>
 <p>在设置好变量的终端中启动应用。想省去本机环境配置，也可以直接选对应的云端 API。</p>
 </details>
 <details><summary>开会、语音和退出怎么用？</summary>
@@ -73,5 +84,5 @@ footer{margin-top:32px;padding-top:20px;border-top:1px solid var(--line)}
 <p>先确认完整解压。系统拦截时请保留安全设置，可使用<a href="https://github.com/Garfield-Xin/council-room#readme">源码启动方式</a>。授权页没弹出时点「打开登录页」，完成后切回原标签。启动链接只用一次，超时请重开。</p>
 </details>
 </main>
-<footer><span>本机运行 · 由你决定分享什么</span><a href="https://github.com/Garfield-Xin/council-room">源码与更新</a></footer>
+<footer><span>自己的电脑，自己的账号</span><a href="https://github.com/Garfield-Xin/council-room">源码与更新</a></footer>
 </html>

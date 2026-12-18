@@ -11,14 +11,15 @@ import {StorageError} from './lib/store.mjs'
 import {PlanError} from './lib/plan.mjs'
 import {OAuthError} from './lib/oauth.mjs'
 import {MAX_VOICE_BODY} from './lib/clip.mjs'
+import {Handoff} from './lib/handoff.mjs'
 
 const here=dirname(fileURLToPath(import.meta.url))
 const SITE='127.0.0.1'
 const MAX=65536
 const files=new Set(['index.html','app.mjs','entry.mjs','view.mjs','editor.mjs','prose.mjs','icons.mjs',
-  'sources.mjs','audio-ui.mjs','voice.mjs','style.css','welcome.css','assets/dawn.webp','assets/mark.svg','assets/portraits.webp','assets/siwc.svg'])
+  'sources.mjs','phone.mjs','qr.mjs','audio-ui.mjs','voice.mjs','style.css','welcome.css','assets/dawn.webp','assets/mark.svg','assets/portraits.webp','assets/siwc.svg'])
 const types={'.svg':'image/svg+xml','.css':'text/css','.html':'text/html','.mjs':'text/javascript','.webp':'image/webp'}
-const actions=new Set(['claim','park','status','ping','logout','login','shutdown','catalog','enter','welcome','touch','external','external-enter','configure','shortcut','state','change','older','preview','voice-preview','recording','discard','send','minutes'])
+const actions=new Set(['claim','park','status','ping','logout','login','shutdown','catalog','enter','welcome','touch','external','external-enter','configure','shortcut','state','change','older','preview','voice-preview','recording','discard','send','minutes','handoff-start','handoff-info','handoff-stop'])
 function securityHeaders(res) {
   res.setHeader('Cache-Control','no-store, max-age=0')
   res.setHeader('Referrer-Policy','no-referrer')
@@ -61,6 +62,14 @@ async function readBody(req,max=MAX){
     return v
   }catch{throw new Problem('输入格式有误。')}
 }
+async function file(req,res,companion=false){
+  const name=req.url==='/'?'index.html':req.url.slice(1)
+  if(!files.has(name))return json(res,{},404)
+  let body=await readFile(join(here,'web',name))
+  if(companion&&name==='index.html')body=body.toString('utf8').replace('<html ','<html data-companion="true" ')
+  res.writeHead(200,{'Content-Type':types[extname(name)]})
+  return res.end(body)
+}
 function callbackPage(success){
   const title=success?'已收到授权':'登录没有完成'
   return '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
@@ -76,8 +85,9 @@ function errorResult(res,e){
   return json(res,{error:'这次操作没有完成。请检查连接或重启应用。'},500)
 }
 
-export async function serve({root=join(homedir(),'.council-room-community'),fetchImpl=fetch,now=Date.now}={}){
-  const key=randomSecret(),desk=new Desk({root,launch:key,fetchImpl,now})
+export async function serve({root=join(homedir(),'.council-room-community'),fetchImpl=fetch,now=Date.now,tunnel}={}){
+  const handoff=new Handoff({now,tunnel,transport:{securityHeaders,json,file,browser,readBody,max:MAX,voice:MAX_VOICE_BODY}})
+  const key=randomSecret(),desk=new Desk({root,launch:key,fetchImpl,now,handoff})
   let stopping,clock,openRequests=0,period=now(),count=0,spare=0
   const server=createServer({
     requestTimeout:15000,headersTimeout:10000,keepAliveTimeout:2500,
@@ -101,11 +111,7 @@ export async function serve({root=join(homedir(),'.council-room-community'),fetc
           res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'})
           return res.end(callbackPage(req.url==='/auth/done'))
         }
-        const name=req.url==='/'?'index.html':req.url.slice(1)
-        if(!files.has(name))return json(res,{},404)
-        const body=await readFile(join(here,'web',name))
-        res.writeHead(200,{'Content-Type':types[extname(name)]})
-        return res.end(body)
+        return await file(req,res)
       }
       if(!browser(req,desk.origin))return json(res,{},403)
       const action=req.url.startsWith('/api/')?req.url.slice(5):''
@@ -114,7 +120,7 @@ export async function serve({root=join(homedir(),'.council-room-community'),fetc
       if(action!=='claim')desk.assertTab(tab)
       if(now()-period>=10000){period=now();count=0;spare=0}
       const handoff=['claim','status','state'].includes(action)
-      if(++count>160&&!['logout','shutdown','park'].includes(action)&&!(handoff&&++spare<=12))return json(res,{error:'操作太快，请稍等几秒。'},429)
+      if(++count>160&&!['logout','shutdown','park','handoff-stop'].includes(action)&&!(handoff&&++spare<=12))return json(res,{error:'操作太快，请稍等几秒。'},429)
       const limit=action==='voice-preview'?MAX_VOICE_BODY:MAX
       if(Number(req.headers['content-length'])>limit)return json(res,{error:'输入太长。'},413)
       const input=await readBody(req,limit)
@@ -149,7 +155,7 @@ export async function serve({root=join(homedir(),'.council-room-community'),fetc
     return stopping
   }
   // Expire the existing local session. This never starts a new job or call.
-  clock=setInterval(()=>{if(desk.expired)void close()},2000)
+  clock=setInterval(()=>{handoff.sweep();if(desk.expired)void close()},2000)
   clock.unref()
   return {origin,entry:origin+'/#open='+key,close}
 }

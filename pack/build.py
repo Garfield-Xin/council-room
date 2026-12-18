@@ -15,12 +15,12 @@ import tempfile
 import zipfile
 
 HERE = Path(__file__).resolve().parent
-VERSION = "0.2.0-beta.1"
+VERSION = "0.3.0-beta.1"
 NODE = "26.15.1"
 BASE = f"https://nodejs.org/dist/v{NODE}/"
 TARGETS = ("darwin-arm64", "darwin-x64", "win-x64", "linux-x64")
 PIN_FILE = HERE / f"node-v{NODE}.sha256"
-ROOT_FILES = {"package.json", "server.mjs", "START.html", "LICENSE", "LICENSE.lucide"}
+ROOT_FILES = {"ASK-AI.txt", "package.json", "server.mjs", "START.html", "LICENSE", "LICENSE.lucide"}
 MAC = "Council Room.app/Contents/"
 MAC_EXE = MAC + "MacOS/CouncilRoom"
 WINDOWS = "Start Council Room.cmd"
@@ -151,7 +151,7 @@ def mac_info():
         CFBundleDisplayName="Council Room · 议事厅", CFBundleName="Council Room",
         CFBundleExecutable="CouncilRoom", CFBundleIdentifier="org.councilroom.desktop",
         CFBundlePackageType="APPL", CFBundleIconFile="CouncilRoom.icns",
-        CFBundleShortVersionString=VERSION.split("-")[0], CFBundleVersion="2001",
+        CFBundleShortVersionString=VERSION.split("-")[0], CFBundleVersion="3001",
         CFBundleGetInfoString=VERSION, LSMinimumSystemVersion="13.5", LSUIElement=True))
 
 
@@ -200,7 +200,7 @@ Ad hoc signed without Apple notarization. If blocked, keep your security setting
         english = "Run ./start.sh in the extracted folder and keep the terminal open."
     return f"""Council Room · 议事厅  {VERSION}  |  {platform}
 
-1. 首次使用先看 START.html。
+1. 看 START.html，或把「发给 AI 助手.txt」拖给自己的 AI 助手。
 2. {start}
 3. 浏览器会自动打开。结束时在应用中选择「退出」。
 
@@ -225,7 +225,7 @@ def layout(target, files, node, license_file):
     notice = (MAC + "Resources/" if mac else "runtime/") + "LICENSE.node.txt"
     paths = {app + name: path for name, path in files.items()}
     paths.update({binary: node, notice: license_file, "START.html": files["START.html"],
-                  "README.txt": readme(target)})
+                  "README.txt": readme(target), "发给 AI 助手.txt": files["ASK-AI.txt"]})
     modes = {binary}
     if mac:
         paths.update({MAC_EXE: None, MAC + "Info.plist": mac_info(),

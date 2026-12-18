@@ -1,6 +1,6 @@
 {
   "name": "council-room",
-  "version": "0.2.0-beta.1",
+  "version": "0.3.0-beta.1",
   "description": "Local-first AI deliberation with parallel first takes, bounded debate and a human decision log.",
   "license": "MIT",
   "private": true,

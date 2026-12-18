@@ -23,6 +23,13 @@
     <nav id="dock" aria-label="常用功能"></nav>
   </div>
   <dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+  <div id="lost" role="status" hidden>
+    <img src="/assets/mark.svg" alt="" width="42" height="42">
+    <h2>正在重新连接电脑</h2>
+    <p>请保持 Tailscale 在线。连接恢复后会核对最新记录，不会自动重发。</p>
+    <button class="soft" type="button" data-act="reconnect">重新连接</button>
+    <button class="bare" type="button" data-act="forget-phone">清除此页</button>
+  </div>
   <div id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
