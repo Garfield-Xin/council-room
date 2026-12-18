@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="/assets/mark.svg">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/welcome.css">
+  <title>议事厅 · Council Room</title>
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <main id="gate" tabindex="-1">
+    <div class="start"><img src="/assets/mark.svg" alt="" width="54" height="54"><p role="status">正在打开议事厅…</p>
+    <noscript>请在浏览器允许 JavaScript，然后重新启动议事厅。</noscript></div>
+  </main>
+  <div id="shell" hidden>
+    <a class="skip" href="#work">跳到讨论</a>
+    <aside id="rail" aria-label="导航"></aside>
+    <main id="work" tabindex="-1"></main>
+    <nav id="dock" aria-label="常用功能"></nav>
+  </div>
+  <dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

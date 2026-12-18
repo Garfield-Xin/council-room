@@ -1,0 +1,15 @@
+{
+  "name": "council-room",
+  "version": "0.2.0-beta.1",
+  "description": "Local-first AI deliberation with parallel first takes, bounded debate and a human decision log.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24.24.0" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:ui": "node scripts/flows.cjs",
+    "check": "node scripts/check.mjs"
+  }
+}

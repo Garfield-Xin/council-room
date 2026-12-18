@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>开始使用 · 议事厅</title>
+<style>
+:root{color-scheme:light dark;--bg:#f8f7f2;--ink:#172d2d;--muted:#54635f;--line:#d9ddd5;--green:#126051;--tint:#e9efe8}
+@media(prefers-color-scheme:dark){:root{--bg:#14211f;--ink:#eef4ee;--muted:#b1c2bb;--line:#394946;--green:#8fdcca;--tint:#203532}}
+*{box-sizing:border-box}
+body{margin:auto;padding:clamp(24px,6vw,72px) clamp(20px,6vw,68px);max-width:910px;background:var(--bg);color:var(--ink);font:16px/1.8 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+header b{color:var(--ink);font-size:17px}
+header b:before{display:inline-block;width:13px;height:13px;background:var(--green);border-radius:50%;margin-right:9px;content:""}
+h1{margin:1.15em 0 .3em;font:600 clamp(32px,5vw,50px)/1.4 ui-serif,"Songti SC",serif;letter-spacing:-.04em}
+h2{margin:1.8em 0 .55em;font-size:22px}
+p{margin:.6em 0}
+ol{padding-left:1.45em}
+li{margin:.5em 0;padding-left:.4em}
+li::marker,strong{color:var(--green);font-weight:650}
+a{color:var(--green);text-underline-offset:4px}
+details{border-top:1px solid var(--line);padding:0 3px}
+details[open]{padding-bottom:1em}
+summary{padding:1em 0;cursor:pointer;font-weight:620}
+details p,aside,small{color:var(--muted)}
+summary:focus-visible,a:focus-visible{outline:3px solid var(--green);outline-offset:3px}
+code,pre{font: .92em/1.6 ui-monospace,monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+pre,aside{padding:14px 18px;background:var(--tint);border-radius:12px}
+footer{margin-top:32px;padding-top:20px;border-top:1px solid var(--line)}
+</style>
+<header><b>议事厅 · Council Room</b><span>社区预览版　0.2.0-beta.1</span></header>
+<main>
+<h1>一次提问，多听几种看法。</h1>
+<p>先让几位 AI 各自想。意见不同时，让它们互相回应。你随时可以插话、叫停，最后把决定记下来。</p>
+<h2>打开议事厅</h2>
+<p>解压整个下载包。<strong>Mac</strong> 双击 Council Room.app，<strong>Windows</strong> 双击 Start Council Room.cmd，<strong>Linux</strong> 在解压目录运行 <code>./start.sh</code>。如果有终端窗口，请保持打开。</p>
+<p>浏览器会自动打开。用自己的 ChatGPT 账号登录，或点「用其他服务开始」。只想临时聊聊，可以直接进入。想留记录，登录后勾选加密保存，记好口令。</p>
+<aside>只有你这台电脑能用这个入口。ChatGPT 发言使用你自己的方案用量或余额。选 API 时，请先核对服务商、模型和收费。</aside>
+<h2>把 AI 拉进来</h2>
+<ol>
+<li>在「私聊 → 连接服务」接好想用的服务。可以同时接几家。</li>
+<li>点「私聊 → 添加 AI 成员」，写名字、职责，选来源和模型。想单聊项目，就从「项目 → 添加项目」进去。</li>
+<li>回到议题，点输入框下方的邀请按钮，选「自己选」，勾上想听的几位。跨服务交流要另外打开。只想请一个人，点头像私聊。</li>
+</ol>
+<details><summary>ChatGPT 和 Codex 有什么区别？</summary>
+<p>选 ChatGPT，直接在这里对话。选 Codex，先装好 Codex，在议事厅用 ChatGPT 登录。添加成员后，第一次发言时才会为这位成员开一条临时 Codex 对话。群聊和私聊分开，退出或中断后重建。它不会出现在桌面历史里。</p>
+<p>想保留桌面入口，在 Codex 选项目、新建对话并发出首条消息。复制对话链接，点这里的头像 →「关联桌面对话」，填项目、对话名和链接。以后从名片直接打开。这个入口只负责跳转，不读取原对话，也不会同步发言。</p>
+<p>Mac 会查找已安装的官方程序。其他系统可在启动前将 <code>ROOM_CODEX_CLI</code> 设为可信 Codex 原生程序的绝对路径。找不到可用程序时，用 ChatGPT 仍可直接讨论。</p>
+</details>
+<details><summary>怎么接 DeepSeek、Gemini、Claude 或 OpenAI API？</summary>
+<p>点对应服务，用页面内的链接到 <a href="https://platform.deepseek.com/api_keys">DeepSeek</a>、<a href="https://aistudio.google.com/apikey">Google AI Studio</a>、<a href="https://platform.claude.com/settings/keys">Claude Console</a> 或 <a href="https://platform.openai.com/api-keys">OpenAI</a> 创建自己的密钥。回到议事厅核对模型名，填入密钥并确认。Claude 如要求工作区 ID，一并填写。</p>
+<p>密钥只在本次运行中使用。添加连接不会试发消息。使用 API 的费用由服务商结算，退出后要重新填写。</p>
+</details>
+<details><summary>怎么接其他平台？</summary>
+<p>选「自定义接口」。填连接名、服务商给的 HTTPS 基础地址、模型名和专用密钥。按服务商文档选 Chat Completions、Responses 或 Messages。保留版本路径，末尾的接口名由程序补齐。</p>
+<p>目前支持公网域名、默认 HTTPS 端口、IPv4 和非流式文字回复。域名会收到你的密钥，请先核对。仅提供网页聊天或专有协议的平台，需要另做适配。</p>
+</details>
+<details><summary>怎么接 Antigravity SDK 或 DeepSeek Harness？</summary>
+<p>这两个入口使用你已准备好的本机模型，和桌面软件里的账号分开。确认模型只在本机处理数据，再按下面的方式配置。需要本机 <code>127.0.0.1</code> 的兼容 <code>/v1/chat/completions</code> 接口。</p>
+<p><b>Antigravity SDK</b> 需要流式回复。在独立 Python 3.10+ 虚拟环境安装下列包。</p>
+<pre>python -m pip install --only-binary=:all: google-antigravity==0.1.24</pre>
+<p>在启动环境中设置 <code>ROOM_ANTIGRAVITY_ENABLED=1</code>，把 <code>ROOM_ANTIGRAVITY_VENV</code> 设为虚拟环境目录的绝对路径，再填 <code>ROOM_ANTIGRAVITY_MODEL</code> 和 <code>ROOM_ANTIGRAVITY_PORT</code>。</p>
+<p><b>DeepSeek Harness</b> 需要非流式回复。从同一版本源码<a href="https://github.com/Garfield-Xin/council-room/blob/v0.2.0-beta.1/adapters/README.md">准备内核</a>，设置 <code>ROOM_HARNESS_ENABLED=1</code>，在 <code>ROOM_HARNESS_ARCHIVE</code> 和 <code>ROOM_HARNESS_SHA256</code> 填内核绝对路径和摘要，再填 <code>ROOM_HARNESS_MODEL</code> 和 <code>ROOM_HARNESS_LOCAL_PORT</code>。</p>
+<p>在设置好变量的终端中启动应用。想省去本机环境配置，也可以直接选对应的云端 API。</p>
+</details>
+<details><summary>开会、语音和退出怎么用？</summary>
+<p>切到「会议」会保留当前讨论。在右侧记决定和跟进。想从私聊带回一句话，手动选段确认即可。</p>
+<p>点击语音按钮。听写会先放入草稿，浏览器可能联网识别。发原声要先选能听的成员，按住说，松开试听，上滑取消。原声目前仅支持单独配置的 OpenAI API 和 GPT-6.3 Astra，最长两分钟，最大 4 MiB。</p>
+<p>用完到设置里退出。临时讨论会清空。导出的议题是明文，妥善保管。共用电脑时也请退出浏览器里的服务账号。</p>
+</details>
+<details><summary>应用打不开，或登录没有完成？</summary>
+<p>先确认完整解压。系统拦截时请保留安全设置，可使用<a href="https://github.com/Garfield-Xin/council-room#readme">源码启动方式</a>。授权页没弹出时点「打开登录页」，完成后切回原标签。启动链接只用一次，超时请重开。</p>
+</details>
+</main>
+<footer><span>本机运行 · 由你决定分享什么</span><a href="https://github.com/Garfield-Xin/council-room">源码与更新</a></footer>
+</html>
