@@ -1,3 +1,4 @@
+import {withDesktop} from './thread-view.mjs'
 import {identity,sourcePicker,externalConsent} from './sources.mjs'
 import {esc,renderMessage} from './prose.mjs'
 import {icon} from './icons.mjs'
@@ -56,6 +57,7 @@ function header(s,focus){
     </div><div class="tright">
     ${group(s)?`<div class="seg" role="group" aria-label="讨论方式">${['群聊','会议'].map((name,i)=>button('mode',name,'','',String(i),'aria-pressed="'+String(r.meeting===!!i)+'"')).join('')}</div>
       ${r.meeting?ib('minutes','会议记录','NotebookPen','','narrow'):''}`:''}
+    ${!carry&&peer?.source==='desktop'&&peer.bound?ib('desktop-read','刷新桌面记录','History')+ib('shortcut','打开原对话','ExternalLink',peer.id):''}
     ${carry?'':ib('handoff',s.handoff?.paired?'手机已连接':'手机接续','Smartphone','','wide'+(s.handoff?.enabled?' paired':''))}
     ${ib('more','更多操作','MoreHorizontal')}</div></header>`
 }
@@ -68,15 +70,16 @@ function hello(s){
   const p=person(s,s.room.peer)
   return `<section class="person-intro">${face(p,'hero-face')}<h1>${esc(p.name)}</h1>
     <p class="introline">${p.kind==='project'?esc(p.project):esc(p.description)}</p>
-    <p class="hint">${s.room.kind==='report'?'复核意见直接给你，主持看不到。':'只在这段私聊里讨论。'}</p>
+    <p class="hint">${p.source==='desktop'?'消息会进入这位成员的桌面原对话。':s.room.kind==='report'?'复核意见直接给你，主持看不到。':'只在这段私聊里讨论。'}</p>
+    ${!s.companion&&p.source==='desktop'&&!p.bound?button('desktop-bind','绑定已有原对话','Link2','soft',p.id):''}
     ${button('profile','查看成员','UserRound','soft',p.id)}</section>`
 }
-const category={interject:'插话',rebuttal:'回应',moderate:'归纳',first:'',late:'停止后到达'}
+const category={recovered:'原对话已核对',interject:'插话',rebuttal:'回应',moderate:'归纳',first:'',late:'停止后到达'}
 const amended=(s,id)=>s.decisions.some(d=>d.amends===id)
 const summary=progress=>progress.map(p=>p.name+' · '+p.status).join('　')
 function message(s,m){
   const me=m.actor==='me'
-  if(m.actor==='system')return `<div class="systemline">${esc(m.text)}${m.progress?`<small>${esc(summary(m.progress))}</small>`:''}</div>`
+  if(m.actor==='system')return `<div class="systemline">${esc(m.text)}${m.progress?`<small>${esc(summary(m.progress))}</small>`:''}${s.companion?'':(m.progress||[]).filter(x=>x.pending).map(x=>button('desktop-recheck','核对'+x.name+'的原记录','History','bare',m.id+'|'+x.id)).join('')}</div>`
   const quote=ib('quote','引用','Reply',m.id)
   const copy=ib('copy','复制','Copy',m.id)
   if(m.phase==='decision'){
@@ -92,8 +95,8 @@ function message(s,m){
     <div class="msginner"><div class="author"><strong>${esc(speaker)}</strong>
       ${phase?`<span>${phase}</span>`:''}${m.stance?`<span>${esc(m.stance)}</span>`:''}${htmlTime(m.at)}</div>
     <div class="bubble">${m.excerpt?`<blockquote>${esc(m.excerpt)}</blockquote>`:''}${m.voice?(m.voice.removed?'录音已删除':button('play-recording',Math.ceil(m.voice.duration)+' 秒','AudioLines','sound-play',m.id)):(me?esc(m.text):renderMessage(m.text))}</div>
-    <div class="bubble-actions">${m.voice?(m.voice.removed||s.companion?'':ib('delete-recording','删除本机录音','Trash2',m.id)):((m.phase==='late'?'':quote)+copy)}${!s.companion&&!m.voice&&s.room.kind==='private'&&m.phase!=='late'?ib('share','选段带回群聊','Forward',m.id):''}
-    ${!s.companion&&!me?ib('receipt','回复详情','Info',m.id):''}</div></div></article>`
+    <div class="bubble-actions">${m.desktopOnly?'':m.voice?(m.voice.removed||s.companion?'':ib('delete-recording','删除本机录音','Trash2',m.id)):((m.phase==='late'?'':quote)+copy)}${!s.companion&&!m.desktopOnly&&!m.voice&&s.room.kind==='private'&&m.phase!=='late'?ib('share','选段带回群聊','Forward',m.id):''}
+    ${!s.companion&&!m.desktopOnly&&!me?ib('receipt','回复详情','Info',m.id):''}</div></div></article>`
 }
 function activity(s){
   if(s.readOnly)return '<div class="warning" role="alert">保存失败，已停止发言。请先导出需要保留的记录。</div>'
@@ -130,14 +133,18 @@ function composer(s,o,fresh){
     <div class="tools"><div class="tools-l">${target}</div>
     <div class="tools-r">${group(s)?ib('decision','记决定','NotebookPen'):''}${ib('voice','语音','Mic')}
     <button class="send" ${action('send')} aria-label="${run?'插话':'发送'}" title="${run?'插话':'发送'}" ${blocked||!o.text.trim()?'disabled':''}>${icon(run?'Hand':'ArrowUp',22)}</button></div></div></div>
-    <div class="usage">${icon(s.companion?'Monitor':s.saved?'LockKeyhole':'Clock',14)}<span>${s.companion?'已连电脑':s.saved?'本机加密':'临时讨论'}</span>${billing(s,o)}</div></div>`
+    <div class="usage">${icon(s.companion?'Monitor':s.saved?'LockKeyhole':'Clock',14)}<span>${s.companion?'已连电脑':s.saved?'本机加密':s.account?.desktop?'原对话保留':'临时讨论'}</span>${billing(s,o)}</div></div>`
 }
 export function roomView(s,o,view){
-  const blank=s.messages.length===0
-  const timeline=blank?hello(s):`<div class="timeline">${view.more?button('older','更早的发言','ChevronUp','soft earlier'):''}${s.messages.map(m=>message(s,m)).join('')}</div>`
+  const peer=person(s,s.room.peer)
+  const desk=!s.companion&&peer?.source==='desktop'&&peer.bound
+  const rows=desk?withDesktop(s.messages,peer,view.desktop?.rows):s.messages
+  const blank=rows.length===0
+  const tools=desk?`<div class="desktop-tools">${view.desktop?.more?button('desktop-more','更早的桌面问答','ChevronUp'):''}${view.desktop?.error?note(view.desktop.error):''}</div>`:''
+  const timeline=blank?hello(s):`<div class="timeline">${view.more?button('older','更早的发言','ChevronUp','soft earlier'):''}${rows.map(m=>message(s,m)).join('')}</div>`
   return `<section aria-label="${esc(s.room.title)}" class="room ${group(s)?'group':'private'}${s.room.meeting?' meeting':''}${blank?' blank':''}">
     ${header(s,view.focus)}<div class="stage"><div class="topic"><div class="feed" tabindex="0" role="region" aria-label="讨论记录">
-    ${blank?'':`<h1 class="sr-only">${esc(s.room.title)}</h1>`}${timeline}</div>
+    ${blank?'':`<h1 class="sr-only">${esc(s.room.title)}</h1>`}${tools}${timeline}</div>
     ${composer(s,o,blank&&group(s))}</div>
     ${s.room.meeting?`<aside class="minutes" aria-label="会议记录">${panel(s)}</aside>`:''}</div></section>`
 }
@@ -179,7 +186,7 @@ export function profile(s,id){
     ${identity(s,p)}
     ${s.companion?'':button('room',p.kind==='audit'?'单独复核':'进入私聊','MessageCircle','primary block',direct(p))}
     ${group(s)&&p.kind!=='audit'?button('pick','在当前议题点名','AtSign','soft block',p.id):''}
-    ${s.companion?'':line('shortcut',p.location?'桌面端原对话':'关联桌面对话',p.location?[p.location.app,p.location.project,p.location.title].filter(Boolean).join(' / '):'可选，只保留入口','Link2',p.id)}
+    ${s.companion?'':p.source==='desktop'?line(p.bound?'shortcut':'desktop-bind',p.bound?'打开桌面原对话':'绑定已有原对话',p.bound?[p.location.project,p.location.title].filter(Boolean).join(' / '):'也可以在首次发言时新建','Link2',p.id):line('shortcut',p.location?'桌面端原对话':'关联桌面对话',p.location?[p.location.app,p.location.project,p.location.title].filter(Boolean).join(' / '):'可选，只保留入口','Link2',p.id)}
     ${s.companion?'':line('set-model','更换来源或模型',p.ready?'':'连接不可用','BrainCircuit',p.id)}${s.companion?'':line('sources','连接服务','','Network')}`
 }
 export function modelPicker(s,id){
@@ -214,14 +221,14 @@ export function verify(s,p,excerpt){
     <div class="excerpt">${p.voice?button('audition','试听 · '+Math.ceil(p.voice.duration)+' 秒','Play','soft'):''}${p.quote?`<blockquote>${esc(p.quote)}</blockquote>`:''}${esc(p.question)}</div>
     ${audience}<p class="hint">${p.discuss?'各自回答后可交流。':'各自回答。'}本轮最多 ${p.max} 次模型请求。</p>
     ${p.confirm?externalConsent(p):''}
-    ${p.destinations.some(d=>d.source==='gpt'||d.source==='codex')?`<small class="under">正在使用 ChatGPT 方案 · ${usageLink()}</small>`:''}`
+    ${p.destinations.some(d=>d.source==='gpt'||d.source==='codex'||d.source==='desktop')?`<small class="under">正在使用 ChatGPT 方案 · ${usageLink()}</small>`:''}`
 }
 export function settings(s){
   if(s.companion)return note('这台手机只能接续当前讨论。账号、服务和完整记录由电脑管理。')+
     line('theme','切换明暗','',themeIcon())+
     line('detach','断开与电脑的连接','只断开手机，电脑上的讨论会保留','Unlink')
   return `<div class="identity"><div class="sign-symbol">${icon('UserRound')}</div><div><b>${esc(s.account.email)}</b><small>${esc(s.account.label)}</small></div></div>
-    <p class="hint">${s.saved?'记录已加密保存在本机。':'当前讨论为临时记录，退出或超时会清空。'}${s.handoff?.paired?'已配对，最长两小时。':'闲置 15 分钟或会话满 2 小时会退出。'}</p>
+    <p class="hint">${s.saved?'记录已加密保存在本机。':s.account.desktop?'临时工作区。退出后清空本地成员绑定，Codex 中的问答会保留。':'当前讨论为临时记录，退出或超时会清空。'}${s.handoff?.paired?'已配对，最长两小时。':'闲置 15 分钟或会话满 2 小时会退出。'}</p>
     ${s.account.external?'':`<p>正在使用 ChatGPT 方案 · ${usageLink()}</p>`}
     ${line('handoff','手机接续',s.handoff?.paired?'已连接 · '+s.handoff.title:s.handoff?.enabled?'等待配对':'离开电脑，用手机接着聊','Smartphone')}
     ${line('sources','连接服务','Codex、DeepSeek、Gemini、Claude 等','Network')}

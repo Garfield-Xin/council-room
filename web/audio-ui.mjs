@@ -66,10 +66,10 @@ export class AudioPanel {
       note('可在输入框使用系统键盘的听写功能。')
     const raw=available?`<p class="hint">勾选接收人。按住说话，上滑取消，松开试听后再确认。</p>
       ${listeners.map(p=>`<label class="choice"><input type="checkbox" name="listener" value="${esc(p.id)}" ${listeners.length===1?'checked':''}>
-        <div><b>${esc(p.name)}</b><small>OpenAI API · 原声单独计费</small></div></label>`).join('')}
+        <div><b>${esc(p.name)}</b><small>${p.source==='desktop'?'Codex 原对话 · 发送前核对模型':'OpenAI API · 原声单独计费'}</small></div></label>`).join('')}
         <button type="button" id="voice-hold" class="primary block">按住说话</button>`:
       note(blocked?'当前无法发送原声。':!support.record?'当前浏览器不能录音。':
-        '没有能听原声的成员。原声需要单独连接 OpenAI API 并选择 GPT-6.3 Astra。')
+        '没有可接收原声的成员。可使用支持语音的桌面原对话，或单独连接支持原声的 OpenAI API 模型。')
     dialog('语音',dictate+'<section class="raw"><h3>发原声</h3>'+raw+'</section><div id="audio-status" role="status"></div>')
     this.#active=true
     const hold=$('voice-hold')

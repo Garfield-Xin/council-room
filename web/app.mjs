@@ -125,7 +125,10 @@ if(companion){
 const draft=()=>{
   const id=s.room.id
   if(!drafts.has(id))drafts.set(id,V.assigned())
-  return drafts.get(id)
+  const o=drafts.get(id)
+  if(!o.chosen&&V.group(s)&&(s.account?.desktop||companion&&s.people.some(m=>m.source==='desktop')))
+    o.mode=s.room.meeting?'smart':'host'
+  return o
 }
 const context=()=>({id:s.room.id,revision:s.room.revision})
 const ignore=Symbol('cancelled')
@@ -161,12 +164,12 @@ async function api(action,data={}){
   if(!key||step==='closed')throw ignore
   let res
   try{
-    res=await request(action,data,key,{signal:AbortSignal.timeout(companion?(action==='voice-preview'?26000:8500):action==='enter'||action==='logout'||action==='shutdown'?60000:27000)})
+    res=await request(action,data,key,{signal:AbortSignal.timeout(companion?(action==='voice-preview'?26000:8500):action==='desktop-enter'||action==='enter'||action==='logout'||action==='shutdown'?60000:27000)})
     if(version!==epoch||key!==tab)throw ignore
   }catch(e){
     if(e===ignore||version!==epoch)throw ignore
     if(companion){maskPhone();throw ignore}
-    if(['ping','status','logout','shutdown','enter'].includes(action)){
+    if(['ping','status','logout','shutdown','enter','desktop-enter'].includes(action)){
       end('连接已结束','请从电脑重新打开议事厅。',!!account||!!s)
       throw ignore
     }
@@ -203,6 +206,7 @@ function clearDialog(){
 }
 function forget(){
   epoch++
+  desktopView=null
   media?.close()
   media=null
   approval=''
@@ -371,6 +375,78 @@ async function status(){
   }
   if(step==='ready')return refresh()
 }
+let desktopView=null
+function desktopPeer(){
+  if(!s?.account?.desktop||companion||V.group(s))return null
+  const member=V.person(s,s.room.peer)
+  return member?.source==='desktop'&&member.bound?member.id:null
+}
+async function readDesktop(older=false,manual=false){
+  const member=desktopPeer()
+  if(!member||document.hidden||V.session(s)||composing||step!=='ready')return
+  const view=desktopView??={member,rows:[],more:null}
+  if(view.member!==member||view.pending||older&&!view.more)return
+  const id=s.room.id
+  view.pending=true
+  view.last=Date.now()
+  try{
+    const result=await api('desktop-history',{id,cursor:older?view.more:undefined})
+    if(desktopView!==view||desktopPeer()!==member||document.hidden||V.session(s)||s.room.id!==id)return
+    const preserve=older||!manual&&view.rows.length>12&&view.rows.some(t=>result.turns.some(r=>r.turnId===t.turnId))
+    const rows=preserve?[...view.rows,...result.turns]:result.turns
+    view.rows=[...new Map(rows.map(r=>[r.turnId,r])).values()]
+    if((older||!preserve))view.more=result.more
+    view.error=''
+    if(manual)toast('已核对桌面原对话。')
+  }catch(e){
+    if(e===ignore||view!==desktopView)return
+    view.error='暂时读不到桌面记录，请核对本机登录。'
+    view.rows=[];view.more=null
+  }finally{
+    view.pending=false
+    if(view===desktopView&&s&&member===desktopPeer()&&!composing&&!sheet.open&&!document.hidden)paint(true,older)
+  }
+}
+function desktopLogin(){
+  dialog('连接本机 Codex',V.note('请先在这台电脑的 Codex 登录自己的 ChatGPT 账号。现有对话由你逐个绑定，问答保存在对应原对话，会使用方案用量。')+
+    '<label class="choice"><input name="keep" id="keep-desktop" type="checkbox"><div><b>加密保存或打开工作区</b><small>保留成员绑定、议题和决定。留空时，退出后只在 Codex 留下问答。</small></div></label>'+
+    '<div id="desktop-fields" hidden><label class="field">保存口令<input name="passphrase" autocomplete="off" type="password" maxlength="256"></label>'+
+    '<label class="field">再输入一次<input name="repeat" type="password" autocomplete="off" maxlength="256"></label>'+
+    V.note('另设 10 至 128 个字符。再次打开用同一个口令。忘记后无法恢复。')+'</div>',
+    '用当前账号连接',async f=>{
+      const keep=f.has('keep'),word=f.get('passphrase')
+      if(keep&&(Array.from(word).length<10||Array.from(word).length>128||word!==f.get('repeat')))throw issue('请输入两遍相同的保存口令，10 至 128 个字符。')
+      const data={confirmed:true,mode:keep?'encrypted':'temporary'}
+      if(keep)data.passphrase=word
+      for(const field of sheet.querySelectorAll('[type=password]'))field.value=''
+      const result=await api('desktop-enter',data)
+      clearDialog()
+      tab=result.tab;step='ready';lastRealInput=Date.now()
+      await refresh()
+    })
+}
+function bindDesktop(id){
+  const m=V.person(s,id)
+  if(m?.source!=='desktop'||m.bound||companion)return
+  dialog('绑定已有原对话',V.note('在 Codex 复制对话链接或编号。确认后，'+m.name+' 的群聊、私聊都会进入这条对话。只绑定自己有权使用的入口。')+
+    V.field('对话链接或编号','url',112)+V.field('名片上的对话名','title',120,m.name)+
+    V.note('每条原对话只给一位成员。绑定完成会断开已配对的手机。'),
+    '核对并绑定',async form=>{
+      await api('desktop-bind',{member:id,url:form.get('url'),title:form.get('title'),confirmed:true})
+      clearDialog()
+      await refresh(undefined,true)
+      toast('已绑定。可在私聊中查看桌面记录。')
+    })
+}
+async function recheckDesktop(key){
+  const [endId,member]=key.split('|')
+  const row=s.messages.find(m=>m.id===endId)
+  const stage=row?.progress?.find(p=>p.id===member&&p.pending)?.stage
+  if(!stage||companion)return
+  await api('desktop-recheck',{id:s.room.id,round:row.round,member,stage})
+  await refresh(undefined,true)
+  toast('已核对原记录，没有重发。')
+}
 async function enter(form){
   const save=form.has('save'),passphrase=form.get('passphrase')
   if(save&&(!passphrase||Array.from(passphrase).length<10||Array.from(passphrase).length>128))throw issue('保存口令需要 10 至 128 个字符。')
@@ -408,6 +484,7 @@ function confirmLeave(stop){
   const notes=[
     s.active.length?'会停止当前讨论。':'',
     s.saved?'已保存的加密记录会保留。':'临时讨论会清空。需要保留的议题请先导出。',
+    s.account?.desktop?'Codex 里的原对话会保留。已交给桌面处理的任务，请在那里停止。':'',
     [...drafts.values()].some(x=>x.text)?'未发送的草稿会清空。':''
   ]
   dialog(stop?'退出议事厅？':'切换账号？',V.note(notes.join('')),stop?'退出':'继续',()=>leave(stop),{danger:true})
@@ -434,7 +511,7 @@ function paint(live=false,prepend=false){
   shell.classList.toggle('focus',focus||companion)
   $('rail').innerHTML=companion?'':V.rail(s)
   $('dock').innerHTML=companion?'':V.dock(s)
-  const kept=displayRoom(work,V.roomView(s,draft(),{more,focus}),s.room.id,same)
+  const kept=displayRoom(work,V.roomView(s,draft(),{more,focus,desktop:desktopView}),s.room.id,same)
   resizeDraft()
   const next=work.querySelector('.feed')
   next.scrollTop=prepend?top+next.scrollHeight-h:(!same||bottom)?next.scrollHeight:top
@@ -456,8 +533,12 @@ async function refresh(id,live=false){
     current.messages.unshift(...old)
   }
   more=current.messages.length>=100&&(more||!old.length)
+  const settle=s&&V.session(s)&&!V.session(current)
   s=current
+  const member=desktopPeer()
+  if(!member||desktopView?.member!==member)desktopView=null
   paint(live)
+  if(member&&(!desktopView||settle))void readDesktop()
   if(!companion&&sheet.open&&sheet.dataset.carry&&(!s.handoff?.enabled||sheet.dataset.carry==='pair'&&s.handoff.paired))
     displayPair(s.handoff)
 }
@@ -647,9 +728,15 @@ function editShortcut(id){
     })
 }
 async function shortcut(id){
-  if(!V.person(s,id).location)return editShortcut(id)
+  const m=V.person(s,id)
+  if(!m.location)return m.source==='desktop'?bindDesktop(id):editShortcut(id)
   const {url,where}=await api('shortcut',{member:id})
   if(!/^(?:codex:\/\/threads\/|https:\/\/chatgpt\.com\/c\/)[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu.test(url))throw issue('请重新关联原对话。')
+  if(m.source==='desktop'){
+    if(!url.startsWith('codex://threads/'))throw issue('对话链接不匹配。')
+    return dialog('Codex 原对话',V.note([where.project,where.title].filter(Boolean).join(' / '))+
+      E.link(url,'打开原对话','primary block')+V.note('群聊、会议和私聊都使用这一条。'))
+  }
   dialog('桌面端原对话',V.note([where.app,where.project,where.title].filter(Boolean).join(' / '))+
     E.link(url,'打开原对话','primary block')+V.note('只打开你保存的入口，不同步发言。')+
     V.button('edit-shortcut','重新关联','Link2','soft block',id)+V.button('remove-shortcut','移除入口','Unlink','bare block',id))
@@ -658,7 +745,7 @@ function addressBook(){
   dialog('邀请成员',V.invitations(s,draft()),'完成',f=>{
     const selected=f.getAll('member')
     if(f.get('mode')==='custom'&&(!selected.length||selected.length>10))throw issue('请选 1 至 10 位成员。')
-    Object.assign(draft(),{mode:f.get('mode'),selected,invite:f.has('invite'),debate:f.has('debate'),cross:f.has('cross')})
+    Object.assign(draft(),{chosen:true,mode:f.get('mode'),selected,invite:f.has('invite'),debate:f.has('debate'),cross:f.has('cross')})
     clearDialog()
     paint(true)
   })
@@ -683,6 +770,7 @@ async function act(act,id){
   if(act==='privacy')return dialog('隐私与用量',E.privacy())
   if(act==='connect-guide')return dialog('接入教程',C.help())
   if(act==='retry-login')return login({retry:true})
+  if(act==='desktop-login'&&!companion)return desktopLogin()
   if(act==='login')return login({id:$('workspace')?.value||undefined})
   if(act==='switch')return confirmLeave(false)
   if(act==='exit')return confirmLeave(true)
@@ -737,6 +825,10 @@ async function act(act,id){
     case 'focus':focus=!focus;paint(true);return
     case 'home':return go(V.recent(s))
     case 'room':return go(id)
+    case 'desktop-bind':return bindDesktop(id)
+    case 'desktop-recheck':return recheckDesktop(id)
+    case 'desktop-read':return readDesktop(false,true)
+    case 'desktop-more':return readDesktop(true)
     case 'profile':return dialog('成员详情',V.profile(s,id))
     case 'shortcut':return shortcut(id)
     case 'edit-shortcut':return editShortcut(id)
@@ -798,6 +890,7 @@ document.addEventListener('submit',e=>{
 })
 document.addEventListener('change',e=>{
   const t=e.target
+  if(t.id==='keep-desktop')$('desktop-fields').hidden=!t.checked
   if(t.id==='save'){
     $('temporary').hidden=t.checked
     $('lock-fields').hidden=!t.checked
@@ -850,6 +943,7 @@ async function tick(){
     if(!tab||busy||step==='closed')return
     if(s&&version!==s.version)await refresh(undefined,true)
     if(s){
+      if(!sheet.open&&desktopPeer()&&Date.now()-(desktopView?.last||0)>30000)void readDesktop()
       const now=Date.now(),left=remaining??(lastRealInput+15*60000-now)
       if(left<95000&&now-lastIdlePrompt>150000){
         lastIdlePrompt=now
@@ -860,7 +954,8 @@ async function tick(){
   }catch(e){showError(e)}
   finally{schedule()}
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tab&&!busy)tick()})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tab&&!busy){tick();if(!sheet.open)void readDesktop()}})
+window.addEventListener('focus',()=>{if(!busy&&!sheet.open)void readDesktop()})
 // Keep the send button in place between pointerdown and click. Layout
 // changes follow the visual viewport, never focus loss on the draft field.
 function keyboard(){

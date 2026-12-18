@@ -249,3 +249,11 @@ html[data-companion] .bottom{padding-bottom:calc(9px + var(--safe))}
 #lost p{max-width:19em;line-height:1.9;color:var(--soft)}
 .offline #shell,.offline #gate,.offline #toast{visibility:hidden}
 @media(max-height:650px){#phone-qr{width:min(195px,100%)}.phone-entry>div{margin-bottom:0}}
+
+.sign-panel .desktop-start{margin:0;min-height:49px;border-radius:999px;justify-content:center}
+.sign-panel .under.split{margin:8px 0 20px}
+.desktop-note{padding:12px 14px;border:1px solid var(--line);border-radius:14px;font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+.desktop-note p{margin:6px 0 0;color:var(--muted);font-size:13px}
+.desktop-tools{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;padding:6px 0 18px}
+.desktop-tools .bare{font-size:13px}
+.desktop-tools .hint{width:100%;text-align:center}

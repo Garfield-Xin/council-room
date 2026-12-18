@@ -9,8 +9,9 @@ export const choice=(list,id)=>list.map(o=>`<option value="${esc(o.id)}" ${o.id=
 export const errorText=message=>`<div id="gate-error" role="alert" ${message?'':'hidden'}>${esc(message)}</div>`
 export function intro(){
   return `<div class="guide">
-    <p>用自己的账号登录。在「设置 → 连接服务」可以再接几家 AI。</p>
+    <p>想在电脑上接着原来的对话，首页选「连接本机 Codex」。只在议事厅聊，选 ChatGPT 登录。</p>
     <p>到「私聊 → 添加 AI 成员」，填名字和职责，选来源。项目成员到「项目」里加。</p>
+    <p>连接本机 Codex 后，点成员头像可以绑定已有对话。没有绑定，第一次确认发言就会新建一条。以后群聊和私聊都走它。</p>
     <p>发出问题，几位 AI 会先各自想，再聊分歧。主持归纳，你做决定。独立复核会直接回复你。</p>
     <p>想单独聊就点头像。开会时，随时能插话或叫停。</p>
     <p>想好了，点「记决定」。以后改主意也能补上一笔。</p>
@@ -21,8 +22,8 @@ export function intro(){
 export function privacy(){
   return `<div class="guide">
     <p>用你自己的 ChatGPT 账号。提问、引用和必要的上下文会发给 OpenAI，每位 AI 各用一次或多次额度。其他服务会收到你确认发送的内容，可能单独计费。</p>
-    <p>临时讨论退出就清空。选择加密保存，记录留在这台电脑上。登录凭证只在本次运行中使用。</p>
-    <p>本机会记住工作区编号和登录注册信息。不会读取你已有的 ChatGPT 或 Codex 对话。</p>
+    <p>临时工作区退出后清空。选加密保存，成员和讨论留在电脑上。已发到 Codex 的问答会留在原对话。</p>
+    <p>本机会记住工作区编号和登录注册信息。选择「连接本机 Codex」才会使用电脑当前的 Codex 登录，读取并写入已连接的对话。群聊和私聊共用同一成员的上下文。</p>
     <p>手机接续默认关闭。开启后只有你配对的手机能继续这场讨论。结束时请在电脑断开。</p>
     <p>共用电脑时，请退出议事厅和浏览器里的 ChatGPT。${usageLink()}</p>
   </div>`
@@ -52,12 +53,14 @@ function frame(content,small=false){
 }
 export function choose(list,error,select,retry=false){
   return frame(`<h2 id="panel-title">来聊聊吧</h2>
-    <p>用自己的 ChatGPT 账号加入。</p>
+    <p>带上自己的 AI，一起商量。</p>
+    <button class="primary block desktop-start" data-act="desktop-login">${icon('Monitor',19)} 连接本机 Codex</button>
+    <small class="under split">在桌面原对话里接着聊</small>
     ${list.length?`<label class="field">本机工作区<select id="workspace">
        ${choice(list.map(x=>({id:x.id,name:x.label+(x.saved?' · 已加密':'')})),select)}
        <option value="">添加账号或工作区</option></select></label>`:''}
     <button lang="en" data-oai-siwc-button class="siwc" data-act="login"><img src="/assets/siwc.svg" width="21" height="21" alt="">Continue with ChatGPT</button>
-    <small class="under">ChatGPT 发言会使用你的方案用量或余额。${usageLink()}</small>
+    <small class="under">只在议事厅聊，使用自己的方案用量或余额。${usageLink()}</small>
     <button data-act="external" class="soft block">用其他服务开始 ${icon('ArrowRight',17)}</button>
     ${errorText(error)}
     ${retry?'<button class="soft block" data-act="retry-login">继续刚才的登录</button>':''}`)

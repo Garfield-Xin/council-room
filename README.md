@@ -2,14 +2,17 @@
 
 **问一次，让几位 AI 各自想。意见不同，就让它们当面聊。最后你拍板。**
 
-One question. Independent first takes. A decision that stays yours.
+把已有的 Codex 对话拉进同一个工作群。你在这边问，在桌面原对话里也能看到回复。
 
-[下载社区预览版](https://github.com/Garfield-Xin/council-room/releases/tag/v0.3.0-beta.1)　·　[手机接续](docs/phone.md)　·　[让 AI 带我用](ASK-AI.txt)　·　[怎么接入](docs/connections.md)　·　[隐私与安全](SECURITY.md)　·　[测试记录](docs/verification.md)　·　[MIT](LICENSE)
+Bring your own Codex threads into one room. Ask once, compare independent replies, then decide.
+
+[下载社区预览版](https://github.com/Garfield-Xin/council-room/releases/tag/v0.4.0-beta.1)　·　[手机接续](docs/phone.md)　·　[让 AI 带我用](ASK-AI.txt)　·　[怎么接入](docs/connections.md)　·　[隐私与安全](SECURITY.md)　·　[测试记录](docs/verification.md)　·　[MIT](LICENSE)
 
 ![议事厅的会议界面，左侧切换议题和私聊，中间选成员，右侧记录决定和跟进](docs/meeting.png)
 
 ## 一场讨论，几种用法
 
+- **一人一条原对话。** 给成员绑定已有的 Codex 对话。同一位成员在群聊和私聊中沿用自己的历史。点头像回到桌面，继续接着聊。
 - **出门接着聊。** 电脑打开一场讨论，用自己的手机扫码配对。路上看进度、插话、叫停，或把决定记下来。
 - **少切窗口。** 你说一次，受邀成员各自请求模型，首轮互相看不到答案。没回复的人会标出来。
 - **只追有分歧的地方。** 两席意见相反时可以互相回应一轮。主持在场就归纳，你随时能插话、叫停。
@@ -19,7 +22,7 @@ One question. Independent first takes. A decision that stays yours.
 
 ## 下载就能开
 
-在[发行页](https://github.com/Garfield-Xin/council-room/releases/tag/v0.3.0-beta.1)选系统对应的 ZIP，完整解压。想让自己的 AI 助手带你上手？直接把包里的 **发给 AI 助手.txt** 拖给它。也可以打开 `START.html` 看简明说明。
+在[发行页](https://github.com/Garfield-Xin/council-room/releases/tag/v0.4.0-beta.1)选系统对应的 ZIP，完整解压。想让自己的 AI 助手带你上手？直接把包里的 **发给 AI 助手.txt** 拖给它。也可以打开 `START.html` 看简明说明。
 
 | 电脑 | 文件名末尾 | 打开 |
 | --- | --- | --- |
@@ -28,17 +31,29 @@ One question. Independent first takes. A decision that stays yours.
 | Windows，x64 | `win-x64.zip` | `Start Council Room.cmd` |
 | Linux，x64 | `linux-x64.zip` | `./start.sh` |
 
-应用在自己的电脑上运行，自动打开本机浏览器。Mac 版尚未公证，Windows 启动脚本未签名。如果系统拦截，请保留安全设置，改用下方源码启动方式。Apple 芯片 Mac 已从安装包试跑。Windows x64 已在 Wine 兼容环境验证，原生 Windows、Intel Mac 和 Linux 尚待实机检查。
+应用在自己的电脑上运行，自动打开本机浏览器。Mac 版尚未公证，Windows 启动脚本未签名。如果系统拦截，请保留安全设置，改用下方源码启动方式。Apple 芯片 Mac 已从安装包试跑。旧版 Windows 启动器曾在 Wine 兼容环境试跑。本版原生 Windows、Intel Mac 和 Linux 尚待实机检查。
 
 ## 第一次打开
 
-1. 用**自己的账号**点 `Continue with ChatGPT`，或选「用其他服务开始」。登录后也可以从「私聊 → 连接服务」再接几家。
-2. 直接点头像私聊，或在「私聊 → 添加 AI 成员」里写好名字和职责，选来源、模型。项目专属成员在「项目」里添加。
-3. 输入问题，点「按议题邀请」调整名单。想让不同服务看到彼此的发言，打开相应选项，再确认发送。
+1. 要接着桌面的讨论，先在你电脑的 Codex 登录自己的 ChatGPT 账号。打开议事厅，点 **连接本机 Codex**。勾选加密保存，下次还记得你的成员。
+2. 点头像 → **绑定已有原对话**，粘贴 Codex 对话链接或编号。想从头聊？直接发言。确认后，议事厅会为没绑定的成员各建一条长期对话。
+3. 日常群聊先找主持。要听更多意见，点邀请按钮选人，或切到会议。回到私聊，点右上角刷新就能看到桌面新增的问答。
+
+| 首页入口 | 问答保存在哪里 |
+| --- | --- |
+| 连接本机 Codex | 每位成员的 Codex 原对话。电脑可回读原记录。 |
+| Continue with ChatGPT | 议事厅里的讨论。此入口下的 Codex 属于临时模式，名片上的快捷链接只用于跳转。 |
+| 用其他服务开始 | 议事厅和你选择的服务。不会代写 Codex 原对话。 |
+
+可以从「私聊」添加 AI 成员，从「项目」添加项目专家。点「连接服务」接入其他平台。跨服务交流需要你确认。
 
 **用量由你掌握。** 每位 AI 单独请求，追问和归纳也会消耗用量。ChatGPT 方案有[适用范围](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations)。API 由你选的服务商另行结算，应用不会在额度用完时替你改走付费接口。
 
-**记录由你保管。** 临时讨论退出就清空。用 ChatGPT 登录可选本机加密保存。Codex 为成员开临时对话，桌面历史需自行关联，链接只负责打开原对话。每个人都在自己的电脑上运行。把下载包转发给朋友，朋友用自己的账号，双方各有自己的记录。
+**记录由你保管。** 议事厅的临时工作区退出后清空。选择本机加密保存，用同一个账号和口令重开。已发到桌面原对话的问答依然保留。只分享下载包，朋友用自己的账号。
+
+**桌面同步怎么核对？** 点回复的详情看回执。排队时先等桌面端接收，回读到问题和正式答复才算完成。看不到时先打开原对话，再点核对。桌面端接手时沿用它的工具权限，已经开始的工作要在那里停止。只连接自己有权使用的对话，敏感议题请分开安排成员。
+
+本机登录面向个人在自己电脑上的使用。不要用它搭建托管服务或商业登录入口。详见 [Codex App Server](https://learn.chatgpt.com/docs/app-server) 和[连接说明](docs/connections.md)。
 
 ## 电脑开场，手机接着聊
 

@@ -16,10 +16,10 @@ import {Handoff} from './lib/handoff.mjs'
 const here=dirname(fileURLToPath(import.meta.url))
 const SITE='127.0.0.1'
 const MAX=65536
-const files=new Set(['index.html','app.mjs','entry.mjs','view.mjs','editor.mjs','prose.mjs','icons.mjs',
+const files=new Set(['index.html','app.mjs','entry.mjs','thread-view.mjs','view.mjs','editor.mjs','prose.mjs','icons.mjs',
   'sources.mjs','phone.mjs','qr.mjs','audio-ui.mjs','voice.mjs','style.css','welcome.css','assets/dawn.webp','assets/mark.svg','assets/portraits.webp','assets/siwc.svg'])
 const types={'.svg':'image/svg+xml','.css':'text/css','.html':'text/html','.mjs':'text/javascript','.webp':'image/webp'}
-const actions=new Set(['claim','park','status','ping','logout','login','shutdown','catalog','enter','welcome','touch','external','external-enter','configure','shortcut','state','change','older','preview','voice-preview','recording','discard','send','minutes','handoff-start','handoff-info','handoff-stop'])
+const actions=new Set(['claim','park','status','ping','logout','login','shutdown','catalog','enter','welcome','touch','external','external-enter','desktop-enter','desktop-bind','desktop-history','desktop-recheck','configure','shortcut','state','change','older','preview','voice-preview','recording','discard','send','minutes','handoff-start','handoff-info','handoff-stop'])
 function securityHeaders(res) {
   res.setHeader('Cache-Control','no-store, max-age=0')
   res.setHeader('Referrer-Policy','no-referrer')
@@ -85,9 +85,9 @@ function errorResult(res,e){
   return json(res,{error:'这次操作没有完成。请检查连接或重启应用。'},500)
 }
 
-export async function serve({root=join(homedir(),'.council-room-community'),fetchImpl=fetch,now=Date.now,tunnel}={}){
+export async function serve({root=join(homedir(),'.council-room-community'),fetchImpl=fetch,now=Date.now,tunnel,connectDesktop}={}){
   const handoff=new Handoff({now,tunnel,transport:{securityHeaders,json,file,browser,readBody,max:MAX,voice:MAX_VOICE_BODY}})
-  const key=randomSecret(),desk=new Desk({root,launch:key,fetchImpl,now,handoff})
+  const key=randomSecret(),desk=new Desk({root,launch:key,fetchImpl,now,handoff,connectDesktop})
   let stopping,clock,openRequests=0,period=now(),count=0,spare=0
   const server=createServer({
     requestTimeout:15000,headersTimeout:10000,keepAliveTimeout:2500,

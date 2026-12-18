@@ -15,7 +15,7 @@ import tempfile
 import zipfile
 
 HERE = Path(__file__).resolve().parent
-VERSION = "0.3.0-beta.1"
+VERSION = "0.4.0-beta.1"
 NODE = "26.15.1"
 BASE = f"https://nodejs.org/dist/v{NODE}/"
 TARGETS = ("darwin-arm64", "darwin-x64", "win-x64", "linux-x64")
@@ -151,7 +151,7 @@ def mac_info():
         CFBundleDisplayName="Council Room · 议事厅", CFBundleName="Council Room",
         CFBundleExecutable="CouncilRoom", CFBundleIdentifier="org.councilroom.desktop",
         CFBundlePackageType="APPL", CFBundleIconFile="CouncilRoom.icns",
-        CFBundleShortVersionString=VERSION.split("-")[0], CFBundleVersion="3001",
+        CFBundleShortVersionString=VERSION.split("-")[0], CFBundleVersion="4001",
         CFBundleGetInfoString=VERSION, LSMinimumSystemVersion="13.5", LSUIElement=True))
 
 

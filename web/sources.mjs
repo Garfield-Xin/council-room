@@ -3,31 +3,33 @@ import {icon} from './icons.mjs'
 import {choice,link} from './entry.mjs'
 import {button,line,note,field} from './view.mjs'
 
+const desktopNote='问答会进入同一条 Codex 原对话。点成员名片可绑定已有对话，没绑定时首次确认发言会新建。'
 const codexNote='第一次发言时，议事厅在本机 Codex 新开临时对话。群聊和私聊各用一条。退出后临时对话结束，桌面端看不到它。'
-const sourceTitles={gpt:'ChatGPT',codex:'Codex',gemini:'Gemini',claude:'Claude',deepseek:'DeepSeek API',
+const sourceTitles={desktop:'Codex 桌面原对话',gpt:'ChatGPT',codex:'Codex',gemini:'Gemini',claude:'Claude',deepseek:'DeepSeek API',
   openai:'OpenAI API',harness:'DeepSeek Harness',antigravity:'Antigravity SDK'}
 const guides={
   gpt:'在首页用自己的 ChatGPT 账号登录，选一个可用模型。对话留在议事厅，不会进入 ChatGPT 聊天列表。',
   codex:'先安装 Codex。在议事厅用 ChatGPT 登录，点「私聊 → 添加 AI 成员」，把来源选成 Codex。'+codexNote,
-  desktop:'想在桌面端长期保留对话，可先在 Codex 中选择项目并新建对话，发一条消息。复制对话链接，回到成员名片填写项目、对话名和链接。以后可从这里打开，两个窗口的消息各自保留。',
+  desktop:'在电脑的 Codex 登录自己的账号。首页选「连接本机 Codex」。点头像选「绑定已有原对话」，粘贴对话链接或编号。也可以直接发言，新对话在你确认后创建。群聊和私聊都进入这个入口。用保存口令可保留成员绑定。',
   api:'在「连接服务」里选服务商，填自己的 API 密钥和模型名。加成员时选它，发送前再确认费用。',
   engines:'DeepSeek Harness 和 Antigravity SDK 需要先接好本机模型，配置方法在下载包的 START.html 里。两者都不读取桌面账号。',
   custom:'选「自定义接口」，填服务商提供的 HTTPS 基础地址，按它支持的协议选一种。只向可信服务提交专用密钥。'
 }
 export function help(){
-  return `<div class="guide connect-help"><p>点头像可看项目和来源。想从这里回到桌面原对话，点「关联桌面对话」保存链接。</p>
-    ${Object.entries({gpt:'ChatGPT',codex:'Codex',desktop:'在桌面端找到这位成员',api:'DeepSeek、Gemini、Claude 和 OpenAI API',engines:'本机模型',custom:'其他服务'}).map(([key,title])=>
+  return `<div class="guide connect-help"><p>点头像看成员来自哪个项目、用哪个服务。想两边同步，首页选「连接本机 Codex」。</p>
+    ${Object.entries({desktop:'Codex 桌面原对话',gpt:'ChatGPT',codex:'Codex 临时对话',api:'DeepSeek、Gemini、Claude 和 OpenAI API',engines:'本机模型',custom:'其他服务'}).map(([key,title])=>
       `<details><summary>${title}</summary><p>${guides[key]}</p></details>`).join('')}</div>`
 }
 function noteFor(id){
   if(id==='gpt')return '在议事厅内用 ChatGPT 方案回答。'
   if(id==='codex')return codexNote
+  if(id==='desktop')return desktopNote
   if(id==='harness'||id==='antigravity')return '由本机框架调用你指定的模型，不会连接桌面应用的聊天记录。'
   return '通过 API 发给所选服务，费用由服务商计算。'
 }
 export function identity(s,p){
   const last=s.messages.findLast(m=>m.actor===p.id&&m.source===p.source&&m.turnId)
-  const where=p.source==='codex'?'本机 Codex · 临时对话':p.source==='gpt'?'议事厅 · ChatGPT 方案':'议事厅 · '+p.sourceName
+  const where=p.source==='desktop'?'本机 Codex · 桌面原对话':p.source==='codex'?'本机 Codex · 临时对话':p.source==='gpt'?'议事厅 · ChatGPT 方案':'议事厅 · '+p.sourceName
   const place=p.project?'项目 / '+p.project+' / '+p.name:p.kind==='audit'?'独立复核':'私聊 / '+p.name
   return `<dl class="source-meta"><dt>位置</dt><dd>${esc(place)}</dd>
     <dt>来源</dt><dd>${esc(where)}${p.host?`<small>${esc(p.host)}</small>`:''}</dd>
@@ -54,12 +56,16 @@ export function externalConsent(p){
   const hosts=[...new Set(p.destinations.map(x=>x.host).filter(Boolean))]
   const materials=p.destinations.filter(d=>d.description||d.context).map(d=>
     `<details class="materials"><summary>${esc(d.name)}会收到的背景</summary><p>${esc(d.description)}</p>${d.context?`<p>${esc(d.context)}</p>`:''}</details>`).join('')
-  return `${materials}<p class="hint">${hosts.length?'接收域名　'+esc(hosts.join('、'))+'。':''}发送问题、职责、引用和该成员在这里参与过的必要上下文。${p.discuss?'发言会在本轮参与者间交流。':''}</p>
+  const desktop=p.destinations.filter(d=>d.source==='desktop')
+  const notice=desktop.length?`<div class="desktop-note">${desktop.map(d=>
+    `<div>${esc(d.name)} · ${d.bound?'原对话'+(d.title?' / '+esc(d.title):''):'首次发送将新建 Codex 对话'}</div>`).join('')}
+    <p>群聊和私聊共用上下文，问答保留在 Codex。桌面接手时会用原对话的工具权限，已开始的任务请在那里停止。</p></div>`:''
+  return `${notice}${materials}<p class="hint">${hosts.length?'接收域名　'+esc(hosts.join('、'))+'。':''}发送问题、职责、引用和该成员在这里参与过的必要上下文。${p.discuss?'发言会在本轮参与者间交流。':''}</p>
     <label class="choice"><input type="checkbox" name="confirmed" required><div><b>${metered?'同意本次外发及可能产生的费用':'确认发送给以上成员'}</b></div></label>`
 }
 export function sources(list,gate=false){
   const labels=x=>x.available?[x.host,x.model||'可选模型'].filter(Boolean).join(' · '):'未连接'
-  const order=['gpt','codex','deepseek','gemini','claude','openai','harness','antigravity']
+  const order=['desktop','gpt','codex','deepseek','gemini','claude','openai','harness','antigravity']
   const sorted=[...list].sort((a,b)=>(order.includes(a.id)?order.indexOf(a.id):99)-(order.includes(b.id)?order.indexOf(b.id):99))
   return (gate?note('只使用你选的服务。临时讨论退出后清空。'):'')+
     sorted.map(x=>line('connector',x.name,labels(x),x.available?'CheckCircle2':'PlusCircle',x.id)).join('')+
@@ -106,5 +112,6 @@ export function receipt(m){
     <dt>来源</dt><dd>${esc(m.sourceName||sourceTitles[m.source]||'ChatGPT')}</dd>
     <dt>模型</dt><dd>${esc(m.model)}</dd>
     ${m.threadId?`<dt>对话</dt><dd><code>${esc(m.threadId)}</code></dd>`:''}
+    ${m.verifiedAt?'<dt>原对话</dt><dd>已从 Codex 核对问答</dd>':''}
     <dt>回执</dt><dd><code>${esc(m.turnId)}</code></dd></dl>`
 }

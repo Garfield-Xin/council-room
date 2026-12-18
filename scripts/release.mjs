@@ -11,16 +11,16 @@ const root = dirname(import.meta.dirname);
 const names = (dir, list) => list.trim().split(/\s+/).map(name => dir + '/' + name);
 export const runtime = Object.freeze([
   'server.mjs', 'package.json', 'ASK-AI.txt', 'LICENSE', 'LICENSE.lucide', 'START.html', 'THIRD_PARTY.md',
-  ...names('lib', 'handoff.mjs tailnet.mjs antigravity.mjs antigravity_agent.py clip.mjs codex.mjs connectors.mjs council.mjs debate.mjs desk.mjs harness.mjs hub.mjs minutes.mjs oauth.mjs plan.mjs providers.mjs store.mjs vault.mjs'),
-  ...names('web', 'phone.mjs qr.mjs app.mjs audio-ui.mjs editor.mjs entry.mjs icons.mjs index.html prose.mjs sources.mjs style.css view.mjs voice.mjs welcome.css'),
+  ...names('lib', 'handoff.mjs tailnet.mjs antigravity.mjs antigravity_agent.py clip.mjs codex.mjs desktop.mjs local.mjs connectors.mjs council.mjs debate.mjs desk.mjs harness.mjs hub.mjs minutes.mjs oauth.mjs plan.mjs providers.mjs store.mjs vault.mjs'),
+  ...names('web', 'phone.mjs qr.mjs app.mjs audio-ui.mjs editor.mjs entry.mjs thread-view.mjs icons.mjs index.html prose.mjs sources.mjs style.css view.mjs voice.mjs welcome.css'),
   ...names('web/assets', 'dawn.webp mark.svg portraits.webp siwc.svg')
 ].sort());
 const required = [
   ...runtime, '.gitignore',
   ...names('adapters', 'README.md harness-core.mjs harness-lock.json prepare-harness.mjs'),
   ...names('pack', 'README.md check-windows.ps1 build.py share.py launch.cmd launch.sh launcher.c node-v26.15.1.sha256'),
-  ...names('scripts', 'check.mjs flows.cjs phone.cjs release.mjs stage.mjs stress.mjs'),
-  ...names('test', 'qr.test.mjs handoff.test.mjs antigravity.test.mjs boundaries.test.mjs codex.test.mjs connectors.test.mjs council.test.mjs harness.test.mjs identity-fixture.mjs mixed.test.mjs oauth.test.mjs plan.test.mjs providers.test.mjs stage.test.mjs store.test.mjs transport.test.mjs vault.test.mjs voice.test.mjs')
+  ...names('scripts', 'check.mjs desktop.cjs flows.cjs phone.cjs release.mjs stage.mjs stress.mjs'),
+  ...names('test', 'qr.test.mjs handoff.test.mjs antigravity.test.mjs boundaries.test.mjs codex.test.mjs desktop.test.mjs desktop-fixture.mjs local.test.mjs connectors.test.mjs council.test.mjs harness.test.mjs identity-fixture.mjs mixed.test.mjs oauth.test.mjs plan.test.mjs providers.test.mjs stage.test.mjs store.test.mjs transport.test.mjs vault.test.mjs voice.test.mjs')
 ];
 const allowed = new Set([
   ...required, 'README.md', 'SECURITY.md',
@@ -188,14 +188,14 @@ export function review(name, bytes) {
       'Reviewed file has changed: ' + name);
   }
   if (name === 'pack/build.py') {
-    requireThat(text.includes('VERSION = "0.3.0-beta.1"') && text.includes('NODE = "26.15.1"'),
+    requireThat(text.includes('VERSION = "0.4.0-beta.1"') && text.includes('CFBundleVersion="4001"') && text.includes('NODE = "26.15.1"'),
       'Packaging and release versions differ');
   }
   if (name.endsWith('.json')) {
     let data;
     try { data = JSON.parse(text); } catch { throw new ReviewError('Invalid JSON in ' + name); }
     if (name === 'package.json') {
-      requireThat(data?.name === 'council-room' && data.version === '0.3.0-beta.1' && data.license === 'MIT' &&
+      requireThat(data?.name === 'council-room' && data.version === '0.4.0-beta.1' && data.license === 'MIT' &&
         data.type === 'module' && data.private === true && data.scripts?.start === 'node server.mjs' &&
         data.scripts.check === 'node scripts/check.mjs' &&
         !['dependencies', 'optionalDependencies', 'peerDependencies', 'devDependencies'].some(k => k in data) &&

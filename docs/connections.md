@@ -7,7 +7,8 @@
 | 你想用的服务 | 从哪里开始 |
 | --- | --- |
 | ChatGPT | 首页点 **Continue with ChatGPT**，在新标签页授权，回来选模型。 |
-| Codex | 先按下方说明装好本机程序。用 ChatGPT 登录，添加成员时选 Codex。 |
+| Codex 桌面原对话 | 先在自己电脑的 Codex 登录，首页选「连接本机 Codex」。 |
+| Codex 临时对话 | 首页用 ChatGPT 登录，添加成员时选 Codex。 |
 | DeepSeek API | 在 [DeepSeek 控制台](https://platform.deepseek.com/api_keys) 创建密钥。 |
 | Gemini | 到 [Google AI Studio](https://aistudio.google.com/apikey) 创建密钥，模型需支持[兼容接口](https://ai.google.dev/gemini-api/docs/openai)。 |
 | Claude | 到 [Claude Console](https://platform.claude.com/settings/keys) 创建密钥。按账号要求填写工作区 ID。 |
@@ -22,7 +23,7 @@
 
 「私聊 → 添加 AI 成员」里，写名字和职责，选来源与模型。项目专属成员从「项目 → 添加项目」进入，再填项目名与必要背景。添加时不会扫描文件夹或读取桌面历史。
 
-点头像可以单独聊、看来源、改模型。想把几位放在同一场会议，回到议题，点输入框下的「按议题邀请 → 自己选」。群聊和会议共用同一条记录。
+点头像可以单独聊、看来源、改模型。想把几位放在同一场会议，回到议题，点输入框下的邀请按钮，再点「自己选」。群聊和会议共用同一条记录。
 
 首轮各自回答。若想让来宾或不同平台互相回应，打开「让来宾和其他服务也参与讨论」，发送前再核对名单和内容。关闭时，含外部服务的首轮结束就停。一次最多选十位。
 
@@ -30,9 +31,23 @@
 
 **ChatGPT** 的发言在议事厅里看。登录给的是本次使用模型的授权，不能借此读取原有聊天。[授权范围](https://developers.openai.com/siwc/token-sharing-open-source/sign-in)
 
-**Codex** 在第一次收到问题时为该成员开临时对话。群聊和私聊各有一条，退出、叫停或更换模型后可能重建。临时对话不在桌面历史里。Mac 会查找官方桌面应用。其他系统可在启动前把 `ROOM_CODEX_CLI` 设为可信的 Codex 原生可执行文件绝对路径，不能填命令名、软链接或启动脚本。[Codex 连接说明](https://developers.openai.com/siwc/token-sharing-open-source/codex-app-server)
+### 连接本机 Codex
 
-**想从名片回到桌面**，先在 Codex 里选项目，点击新建对话，发出首条消息，再复制这条对话的链接。已有对话可以直接复制。回到议事厅，点头像 →「关联桌面对话」，填项目、对话名称和链接。以后点「桌面端原对话」就能跳回去。也可以用自己的 ChatGPT 原对话地址。只接受 Codex 线程链接和 ChatGPT 原对话地址，不收公开分享链接。两边各自保存消息。
+Mac 会查找官方桌面程序。Windows、Linux 可在启动前将 `ROOM_CODEX_CLI` 设为可信 Codex 原生程序的绝对路径。不能填命令名、软链接或脚本。先确认本机程序已用自己的 ChatGPT 账号登录。
+
+- 已有项目对话时，进入对应项目，复制那条 Codex 对话的链接或编号。回到议事厅点成员名片 →「绑定已有原对话」，填个好认的名字。一个成员绑定一条，一条只给一个成员。普通 ChatGPT 网页链接不能用于同步。
+- 从头开始时，直接在议事厅发问。确认页会列出哪些成员将新建对话。第一次发送才创建，创建后可从名片打开。想把新对话放进已有项目，请先在桌面端的那个项目里创建对话，再绑定。
+- 想保留成员、项目和会议，进入时勾选「加密保存或打开工作区」。重开时用同一账号和口令。不保存也能用，退出后下次需要重新绑定已有对话。
+- 群聊和私聊共用该成员的原对话。独立复核请用单独的对话。私聊右上角可以刷新记录和打开原对话。电脑读回的历史不会自动塞进群聊或导出文件。
+- 排队中请等桌面接收。收到问题和正式答复并核对回执后才显示完成。提示待核对时先查看原对话，点「核对」只读记录，不重复发送。桌面应用可能需要重新打开该对话才能刷新。桌面端接手时沿用原有工具权限，叫停后已开始的任务要去原对话停止。
+
+本机模式使用 [Codex App Server](https://learn.chatgpt.com/docs/app-server)，需要支持持久化、队列和记录读取的版本。只用于本人电脑，不能用此认证做商业或托管服务。
+
+### ChatGPT 登录下的临时 Codex
+
+**临时 Codex** 在第一次收到问题时为该成员开临时对话。群聊和私聊各有一条，退出、叫停或更换模型后可能重建。临时对话不在桌面历史里。Mac 会查找官方桌面应用。其他系统可在启动前把 `ROOM_CODEX_CLI` 设为可信的 Codex 原生可执行文件绝对路径，不能填命令名、软链接或启动脚本。[Codex 连接说明](https://developers.openai.com/siwc/token-sharing-open-source/codex-app-server)
+
+**只保存快捷链接**（普通 ChatGPT 登录或其他服务入口），先在 Codex 里选项目，点击新建对话，发出首条消息，再复制这条对话的链接。已有对话可以直接复制。回到议事厅，点头像 →「关联桌面对话」，填项目、对话名称和链接。以后点「桌面端原对话」就能跳回去。也可以用自己的 ChatGPT 原对话地址。只接受 Codex 线程链接和 ChatGPT 原对话地址，不收公开分享链接。两边各自保存消息。
 
 ## 接入其他商业服务
 
@@ -71,6 +86,6 @@ python -m pip install --only-binary=:all: google-antigravity==0.1.24
 
 点麦克风。听写后，文字先放进草稿，你可以改好再发。[浏览器可能联网识别](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition)。浏览器没有听写时，可以用系统输入法。
 
-发原声时，先给能听的成员配置 [OpenAI API 音频模型](https://developers.openai.com/api/docs/guides/audio-understanding) GPT-6.3 Astra。选接收人，按住说话，松开试听，上滑取消。确认后单独计费。最长 120 秒、最大 4 MiB。原声只发给你选的成员，不自动改成文字。删除会移除本机保存的录音，已送达的请求无法撤回。
+发原声时，选择支持原声的本机 Codex 成员，或单独配置 [OpenAI API 音频模型](https://developers.openai.com/api/docs/guides/audio-understanding) GPT-6.3 Astra。按住说话，松开试听，上滑取消。桌面原声会检查模型能力，无法确认就停止。API 单独计费。最长 120 秒、最大 4 MiB。原声只发给你选的成员，不自动改成文字。删除会移除本机保存的录音，已送达的请求无法撤回。
 
 [返回首页](../README.md)

@@ -61,7 +61,18 @@ async function test(){
       })
       return Response.json({id:randomUUID(),choices:[{finish_reason:'stop',message:{role:'assistant',content:'已收到第 '+calls+' 条。'}}]})
     }
-    service=await serve({root:join(dir,'root'),fetchImpl,tunnel:async input=>{
+    const native=process.env.ROOM_TEST_DESKTOP==='1'?(await import('../test/desktop-fixture.mjs')).desktopFixture():null
+    if(native){
+      native.before=async request=>{
+        calls++
+        if(slow)await new Promise((ok,no)=>{
+          const t=setTimeout(ok,40000)
+          request.signal.addEventListener('abort',()=>{clearTimeout(t);no(request.signal.reason)},{once:true})
+        })
+      }
+      native.answer=()=>'已收到第 '+calls+' 条。'
+    }
+    service=await serve({root:join(dir,'root'),connectDesktop:native?.connect,fetchImpl,tunnel:async input=>{
       route=input
       return {origin,login:'local-check'}
     }})
@@ -115,10 +126,15 @@ async function test(){
     }
     phase='desktop'
     desk=await open(service.entry,service.origin,false)
-    await hit(desk,'external');await hit(desk,'connector','[data-id=deepseek]')
-    await desk.fill('#sheet [name=key]',credential)
-    await desk.locator('#sheet [name=confirmed]').check()
-    await submit(desk);await hit(desk,'use-source')
+    if(native){
+      await hit(desk,'desktop-login')
+      await submit(desk)
+    }else{
+      await hit(desk,'external');await hit(desk,'connector','[data-id=deepseek]')
+      await desk.fill('#sheet [name=key]',credential)
+      await desk.locator('#sheet [name=confirmed]').check()
+      await submit(desk);await hit(desk,'use-source')
+    }
     await seen(desk,'#draft')
     await hit(desk,'mode','[data-id="1"]')
     const send=async(p,text)=>{
@@ -131,6 +147,7 @@ async function test(){
     await send(desk,'@主持 讨论下周的安排')
     await seen(desk,'.systemline')
     check(!route&&calls===1,'no listener before approval')
+    if(native)native.add(native.events[0].threadId,'原对话早先的内容','不应出现在接续页')
     await hit(desk,'handoff')
     await shot(desk,'phone-intro')
     check(!route,'viewing the setup must not activate anything')
@@ -162,6 +179,11 @@ async function test(){
     await text(phone,'已收到第 1 条。')
     check(phone.url()===origin+'/','nothing is stored in the address')
     check(!(await phone.content()).includes(credential),'phone has no provider key')
+    if(native){
+      check(!(await phone.content()).includes('不应出现在接续页'),'desktop history is not mirrored to phone')
+      check(!(await phone.content()).includes(native.events[0].threadId),'desktop id stays on the host')
+      check(!await phone.locator('[data-act=desktop-bind],[data-act=desktop-read]').count(),'no desktop settings on phone')
+    }
     check(!await phone.locator('[data-act=login],[data-act=sources],[data-act=switch],[data-act=export],[data-act=shortcut]').count(),'no owner controls')
     for(const width of [320,390,760,844]){
       await phone.setViewportSize({width,height:width>760?390:820})
@@ -228,6 +250,10 @@ async function test(){
     check(!(await phone.content()).includes('保留两项安排'),'previous private text is gone')
     check(await phone.evaluate(()=>sessionStorage.length===0),'refresh grant forgotten')
     check(calls===4,'no hidden inference')
+    if(native){
+      check(native.created===1&&new Set(native.events.map(e=>e.threadId)).size===1,'both devices continue one original')
+      check(native.events.filter(e=>e.prompt==='@主持 只发一次').length===1,'one queue submission after lost confirmation')
+    }
     await seen(desk,'#draft')
     check(!issues.length&&!blocked.length,'no network, script, a11y or layout errors')
   }catch(e){
